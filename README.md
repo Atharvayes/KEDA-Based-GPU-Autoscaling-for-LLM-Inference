@@ -184,6 +184,3 @@ pytest -q
 ./scripts/cleanup.sh
 ```
 
-## Known limitations / production hardening
-
-This is an interview/learning reference, not a turnkey production platform. Redis is unauthenticated in the demo. Redis `BLPOP` removes a job immediately; a worker crash after pop can lose it. For stronger delivery guarantees use Redis Streams with consumer groups or a durable queue. Add authentication, TLS, rate limits, queue bounds, retries, dead-letter handling, idempotency, graceful shutdown, metrics, tracing, alerts, secrets management, image scanning and load testing before production.
