@@ -1,0 +1,93 @@
+# Linux + NVIDIA GPU Kubernetes cluster ONLY.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference-worker
+  labels:
+    app: inference-worker
+    workload: llm-inference
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: inference-worker
+  template:
+    metadata:
+      labels:
+        app: inference-worker
+        workload: llm-inference
+    spec:
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.10.2
+          command: ["vllm", "serve"]
+          args:
+            - "Qwen/Qwen2.5-1.5B-Instruct"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "8000"
+            - "--max-model-len"
+            - "4096"
+          ports:
+            - name: vllm
+              containerPort: 8000
+          env:
+            - name: HF_HOME
+              value: /model-cache
+          volumeMounts:
+            - name: model-cache
+              mountPath: /model-cache
+          startupProbe:
+            httpGet:
+              path: /health
+              port: vllm
+            failureThreshold: 60
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: vllm
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "4"
+              memory: 16Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "8"
+              memory: 24Gi
+              nvidia.com/gpu: "1"
+        - name: queue-consumer
+          image: keda-inference-app:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.worker"]
+          env:
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: QUEUE_NAME
+              value: inference:requests
+            - name: WORKER_MODE
+              value: vllm
+            - name: VLLM_URL
+              value: http://127.0.0.1:8000/v1/chat/completions
+            - name: VLLM_MODEL
+              value: Qwen/Qwen2.5-1.5B-Instruct
+            - name: VLLM_API_KEY
+              value: EMPTY
+            - name: VLLM_TIMEOUT_SECONDS
+              value: "180"
+            - name: MAX_TOKENS
+              value: "256"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: model-cache
+          emptyDir: {}
+      # Adapt nodeSelector/tolerations to your GPU node pool if required.

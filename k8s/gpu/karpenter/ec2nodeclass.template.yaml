@@ -1,0 +1,16 @@
+# AWS Karpenter template only. Replace placeholders and validate API version.
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: gpu-nodeclass
+spec:
+  amiFamily: AL2023
+  role: "<KARPENTER_NODE_IAM_ROLE>"
+  subnetSelectorTerms:
+    - tags:
+        "<YOUR_SUBNET_TAG_KEY>": "<YOUR_SUBNET_TAG_VALUE>"
+  securityGroupSelectorTerms:
+    - tags:
+        "<YOUR_SECURITY_GROUP_TAG_KEY>": "<YOUR_SECURITY_GROUP_TAG_VALUE>"
+  tags:
+    Project: keda-gpu-autoscaler
